@@ -45,7 +45,10 @@ MAX_CORR_COLUMNS = 12
 
 
 def _style(fig, **layout) -> None:
+    title = layout.pop("title", None)  # CHART_LAYOUT already sets title (font only)
     fig.update_layout(**CHART_LAYOUT, **layout)
+    if title is not None:
+        fig.update_layout(title_text=title)
     fig.update_xaxes(gridcolor="rgba(255,255,255,0.06)", zerolinecolor="rgba(255,255,255,0.08)")
     fig.update_yaxes(gridcolor="rgba(255,255,255,0.06)", zerolinecolor="rgba(255,255,255,0.08)")
 
