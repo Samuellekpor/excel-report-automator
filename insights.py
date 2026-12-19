@@ -99,7 +99,9 @@ def _looks_identifier(col: str, series: pd.Series) -> bool:
 def coerce_datetime(series: pd.Series) -> pd.Series:
     if pd.api.types.is_datetime64_any_dtype(series):
         return pd.to_datetime(series, errors="coerce")
-    return pd.to_datetime(series, errors="coerce")
+    # format="mixed": parse each cell on its own instead of guessing one format
+    # from the first value and turning every other format into NaT.
+    return pd.to_datetime(series, errors="coerce", format="mixed")
 
 
 def _looks_datetime(series: pd.Series) -> bool:
@@ -114,7 +116,7 @@ def _looks_datetime(series: pd.Series) -> bool:
         return False
     if sample.str.contains(r"\d", regex=True).mean() < 0.6:
         return False
-    parsed = pd.to_datetime(sample, errors="coerce")
+    parsed = pd.to_datetime(sample, errors="coerce", format="mixed")
     return parsed.notna().mean() >= 0.8
 
 
