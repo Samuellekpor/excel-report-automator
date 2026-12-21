@@ -96,10 +96,35 @@ def _looks_identifier(col: str, series: pd.Series) -> bool:
     return False
 
 
+# 05/01/2024, 13.01.24, 1-2-2024 (with an optional time after it).
+_NUMERIC_DATE_RE = re.compile(r"^\s*(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})(?:\D.*)?$")
+
+
+def infer_dayfirst(series: pd.Series) -> bool:
+    """One day/month order for the whole column.
+
+    Parsing cell by cell would read 05/01/2024 as 1 May but 13/01/2024 as
+    13 January. A day above 12 in the first position (13/01/2024) can only be
+    day-first, so the whole column is read that way. Month-first otherwise.
+    """
+    first_over_12 = second_over_12 = False
+    for value in series.dropna().astype(str):
+        match = _NUMERIC_DATE_RE.match(value)
+        if match:
+            first_over_12 |= int(match.group(1)) > 12
+            second_over_12 |= int(match.group(2)) > 12
+    return first_over_12 and not second_over_12
+
+
 def coerce_datetime(series: pd.Series) -> pd.Series:
     if pd.api.types.is_datetime64_any_dtype(series):
         return pd.to_datetime(series, errors="coerce")
-    return pd.to_datetime(series, errors="coerce")
+    # format="mixed": parse each cell on its own instead of guessing one format
+    # from the first value and turning every other format into NaT. The
+    # day/month order is fixed once for the column (see infer_dayfirst).
+    return pd.to_datetime(
+        series, errors="coerce", format="mixed", dayfirst=infer_dayfirst(series)
+    )
 
 
 def _looks_datetime(series: pd.Series) -> bool:
@@ -114,7 +139,7 @@ def _looks_datetime(series: pd.Series) -> bool:
         return False
     if sample.str.contains(r"\d", regex=True).mean() < 0.6:
         return False
-    parsed = pd.to_datetime(sample, errors="coerce")
+    parsed = pd.to_datetime(sample, errors="coerce", format="mixed")
     return parsed.notna().mean() >= 0.8
 
 
